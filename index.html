@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>宝宝喂养睡眠日记</title>
+<meta name="theme-color" content="#d9792b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="宝宝日记">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+/* 布局：单列手机优先；顶部日期条 + 两张大操作卡 + 24 小时时间轴 + 记录列表；“分析”页为指标卡 + 7 天趋势 */
+:root{
+  --bg:#f4f5fa; --surface:#ffffff; --fg:#1c2033; --muted:#6a6f86; --line:#e2e4ee;
+  --milk:#d9792b; --milk-soft:#fcebdc; --sleep:#5357c4; --sleep-soft:#e3e4fa;
+  --danger:#c0362c; --good:#2f8558; --warn:#b45309;
+  --num:"SF Pro Rounded",ui-rounded,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --text:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f121b; --surface:#181c29; --fg:#e7e9f2; --muted:#959bb0; --line:#2a2f42;
+  --milk:#f2a25c; --milk-soft:#382818; --sleep:#9ea1ff; --sleep-soft:#252948;
+  --danger:#f07167; --good:#5fcf95; --warn:#f0a94a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f121b; --surface:#181c29; --fg:#e7e9f2; --muted:#959bb0; --line:#2a2f42;
+  --milk:#f2a25c; --milk-soft:#382818; --sleep:#9ea1ff; --sleep-soft:#252948;
+  --danger:#f07167; --good:#5fcf95; --warn:#f0a94a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--text);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 40px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--sleep);outline-offset:2px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.02em}
+.tabs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{border:0;background:none;padding:6px 16px;border-radius:999px;color:var(--muted);font-weight:600}
+.tabs button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.datebar{display:flex;align-items:center;gap:6px}
+.datebar .d{flex:1;text-align:center;font-weight:700;font-size:16px}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-width:40px;height:38px;padding:0 10px}
+.icon-btn[disabled]{opacity:.35;cursor:default}
+.banner{font-size:13px;padding:8px 12px;border-radius:10px;background:var(--sleep-soft);color:var(--fg)}
+.banner.err{background:var(--milk-soft);color:var(--danger)}
+.status{display:flex;gap:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.status b{color:var(--fg);font-weight:700}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.act{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.act.feed{background:var(--milk-soft)} .act.sleep{background:var(--sleep-soft)}
+.act .lbl{font-size:13px;font-weight:700;letter-spacing:.04em}
+.act.feed .lbl{color:var(--milk)} .act.sleep .lbl{color:var(--sleep)}
+.act .big{font-size:26px;font-weight:800;line-height:1.1}
+.act .sub{font-size:12px;color:var(--muted)}
+.btn{border:0;border-radius:12px;padding:12px 10px;font-weight:700;font-size:15px}
+.btn.feed{background:var(--milk);color:#fff} .btn.sleep{background:var(--sleep);color:#fff}
+:root[data-theme="dark"] .btn.feed,:root[data-theme="dark"] .btn.sleep{color:#141420}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.feed,:root:not([data-theme="light"]) .btn.sleep{color:#141420}}
+.link{border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:2px 0;text-align:left}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{font-size:14px;margin:0;color:var(--muted);font-weight:700;letter-spacing:.04em}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mini div{display:flex;flex-direction:column}
+.mini .v{font-size:20px;font-weight:800}
+.mini .k{font-size:12px;color:var(--muted)}
+.tl svg{width:100%;height:34px;display:block;border-radius:8px;background:var(--bg)}
+.tl .ax{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.tl .legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.r-sleep{fill:var(--sleep-soft);stroke:var(--sleep);stroke-width:1.5}
+.r-feed{fill:var(--milk)} .r-grid{stroke:var(--line);stroke-width:2} .r-now{stroke:var(--danger);stroke-width:3}
+.list{display:flex;flex-direction:column}
+.row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;width:100%}
+.row:first-child{border-top:0}
+.row .t{font-family:var(--num);font-weight:800;font-size:16px;min-width:48px}
+.row .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.row .main{font-weight:700}
+.row .meta{font-size:13px;color:var(--muted)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;margin:0 4px 2px 0;background:var(--bg);border:1px solid var(--line)}
+.tag.bad{color:var(--danger);border-color:currentColor}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none}
+.dot.feed{background:var(--milk)} .dot.sleep{background:var(--sleep)}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .k{font-size:12px;color:var(--muted)} .tile .v{font-size:22px;font-weight:800}
+.tile .s{font-size:12px;color:var(--muted)}
+.tile.feed .v{color:var(--milk)} .tile.sleep .v{color:var(--sleep)}
+.insights{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:120px}
+.bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:2px;min-width:0}
+.bar .fill{width:70%;border-radius:5px 5px 2px 2px;min-height:2px}
+.bar .val{font-size:11px;font-family:var(--num);color:var(--muted);white-space:nowrap}
+.bar.sel .val{color:var(--fg);font-weight:800}
+.bars-x{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font-size:11px;color:var(--muted);text-align:center}
+.dist{display:flex;flex-direction:column;gap:6px}
+.dist .r{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;align-items:center;font-size:13px}
+.dist .track{height:10px;background:var(--bg);border-radius:5px;overflow:hidden}
+.dist .track i{display:block;height:100%;background:var(--milk);border-radius:5px}
+.foot{font-size:12px;color:var(--muted);text-align:center}
+/* 底部表单 */
+.overlay{position:fixed;inset:0;background:rgba(10,12,20,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:14px}
+.sheet h3{margin:0;font-size:18px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld>label,.fld>.l{font-size:13px;font-weight:700;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+input[type=number]{font-family:var(--num);font-size:18px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.seg button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 2px;font-size:12px;line-height:1.25}
+.seg button b{display:block;font-family:var(--num);font-size:16px}
+.seg button[aria-pressed="true"]{background:var(--sleep);color:#fff;border-color:var(--sleep)}
+.row-btns{display:flex;gap:10px;flex-wrap:wrap}
+.row-btns .btn{flex:1}
+.btn.ghost{background:var(--bg);border:1px solid var(--line);color:var(--fg)}
+.btn.del{background:none;border:1px solid var(--danger);color:var(--danger);flex:0 0 auto}
+.err-msg{color:var(--danger);font-size:13px;min-height:1em}
+@media (max-width:360px){.actions{grid-template-columns:1fr}.mini .v{font-size:18px}}
+@media (prefers-reduced-motion:no-preference){.overlay .sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+<style>
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}
+body{margin:0}
+[hidden]{display:none!important}
+.setup{display:flex;flex-direction:column;gap:12px}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:700;letter-spacing:.06em;word-break:break-all;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px;text-align:center}
+.hint{font-size:13px;color:var(--muted)}
+.sync{font-size:12px;color:var(--muted);text-align:right}
+.sync.bad{color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>宝宝喂养睡眠日记</h1>
+    <div style="display:flex;gap:6px;align-items:center">
+      <div class="tabs" role="tablist">
+        <button id="tab-today" aria-pressed="true" data-act="tab" data-v="today">记录</button>
+        <button id="tab-stats" aria-pressed="false" data-act="tab" data-v="stats">分析</button>
+      </div>
+      <button class="icon-btn" data-act="settings" aria-label="设置">设置</button>
+    </div>
+  </header>
+  <div class="datebar">
+    <button class="icon-btn" data-act="day" data-v="-1" aria-label="前一天">‹</button>
+    <div class="d" id="dlabel"></div>
+    <button class="icon-btn" data-act="day" data-v="1" id="next" aria-label="后一天">›</button>
+    <button class="icon-btn" data-act="today" id="todayBtn">今天</button>
+  </div>
+  <div id="banner"></div>
+  <main id="main" class="wrap" style="max-width:none">
+    <div class="card"><div class="empty">正在加载记录……</div></div>
+  </main>
+  <div class="sync" id="sync"></div>
+  <div class="foot">记录在两台手机间同步 · 分析仅供参考，不替代医生建议</div>
+</div>
+<div id="sheetHost"></div>
+
+<script>
+/* ===== 部署时只需要改这两行（Supabase 项目的 Project URL 和 Publishable key） ===== */
+const CONFIG={
+  url:'https://tezrlcyebzaiehqgcjtx.supabase.co',   // 例如 https://abcdefghijkl.supabase.co
+  key:'sb_publishable_iLdZCIjdFCzXmN-ZOnnLQw_aO6DFvqC'    // 例如 sb_publishable_xxxxxxxx（或旧版 anon key，eyJ 开头）
+};
+</script>
+<script>
+(function(){
+const K_FAMILY='babyLog.family',K_ROLE='babyLog.role',K_CACHE='babyLog.cache',K_PENDING='babyLog.pending';
+const WEEK=['周日','周一','周二','周三','周四','周五','周六'];
+const FEED_STATES=['吃得积极','一般','抗拒','哭闹','迷迷糊糊','吃着睡着','吐奶'];
+const BAD_STATES=['抗拒','哭闹','吐奶'];
+const EASE=['很容易','容易','一般','难','很难'];
+const CALM=['很不踏实','易醒','一般','踏实','很踏实'];
+const ROLES=['爸爸','妈妈','老人','阿姨'];
+
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(k,n)=>{const d=fromKey(k);d.setDate(d.getDate()+n);return dkey(d)};
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const toInput=ts=>`${dkey(new Date(ts))}T${hm(ts)}`;
+const fromInput=s=>{if(!s)return NaN;const [d,t]=s.split('T');const [y,m,dd]=d.split('-').map(Number);const [h,mi]=(t||'0:0').split(':').map(Number);return new Date(y,m-1,dd,h,mi).getTime()};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const avg=a=>a.length?sum(a)/a.length:null;
+const fmtDur=m=>{m=Math.round(m);if(m<60)return m+'分钟';const h=Math.floor(m/60),r=m%60;return r?`${h}小时${r}分`:`${h}小时`};
+const fmtH=m=>(m/60).toFixed(1);
+const today=()=>dkey(new Date());
+const dayLabel=k=>{const d=fromKey(k);const s=`${d.getMonth()+1}月${d.getDate()}日 ${WEEK[d.getDay()]}`;const t=today();return k===t?s+' · 今天':k===addDays(t,-1)?s+' · 昨天':s};
+const dayRange=k=>[fromKey(k).getTime(),fromKey(addDays(k,1)).getTime()];
+const overlap=(a1,a2,b1,b2)=>Math.max(0,Math.min(a2,b2)-Math.max(a1,b1));
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+const S={recs:{feed:{},sleep:{}},active:{feed:null,sleep:null},since:null,pending:[],
+  family:null,role:null,view:'today',date:today(),online:true,lastSync:null,syncing:false};
+
+/* ---------- 家庭口令 ---------- */
+function genCode(){
+  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';const b=new Uint8Array(16);crypto.getRandomValues(b);
+  let s='';for(let i=0;i<16;i++){s+=A[b[i]%A.length];if(i%4===3&&i<15)s+='-'}return s;
+}
+const normCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(.{4})(?=.)/g,'$1-');
+function codeFromHash(){const m=location.hash.match(/k=([A-Za-z0-9-]+)/);return m?normCode(m[1]):null}
+function shareLink(){return location.origin+location.pathname+'#k='+S.family}
+function setFamily(code){
+  S.family=code;lsSet(K_FAMILY,code);
+  try{history.replaceState(null,'',location.pathname+'#k='+code)}catch(e){}
+}
+
+/* ---------- 本地缓存 ---------- */
+function loadCache(){
+  const c=lsGet(K_CACHE,null);
+  if(c&&c.family===S.family){S.recs=c.recs||{feed:{},sleep:{}};S.active=c.active||{feed:null,sleep:null};S.since=c.since||null}
+  else{S.recs={feed:{},sleep:{}};S.active={feed:null,sleep:null};S.since=null}
+  S.pending=(lsGet(K_PENDING,[])||[]).filter(p=>p.family===S.family);
+}
+function saveCache(){lsSet(K_CACHE,{family:S.family,recs:S.recs,active:S.active,since:S.since});lsSet(K_PENDING,S.pending)}
+function applyRow(kind,id,data,deleted){
+  if(kind==='active'){S.active[id]=deleted?null:data;return}
+  if(!S.recs[kind])return;
+  if(deleted||!data)delete S.recs[kind][id];else S.recs[kind][id]=data;
+}
+
+/* ---------- 云端同步（Supabase RPC） ---------- */
+async function rpc(fn,body){
+  const h={'Content-Type':'application/json','apikey':CONFIG.key};
+  if(CONFIG.key.startsWith('eyJ'))h.Authorization='Bearer '+CONFIG.key;
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),15000);
+  try{
+    const r=await fetch(CONFIG.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body),signal:ctl.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,200));
+    const t=await r.text();return t?JSON.parse(t):null;
+  }finally{clearTimeout(tm)}
+}
+function put(kind,id,data,deleted){
+  applyRow(kind,id,data,deleted);
+  S.pending=S.pending.filter(p=>!(p.kind===kind&&p.id===id));
+  S.pending.push({family:S.family,kind,id,data:deleted?null:data,deleted:!!deleted});
+  saveCache();render();sync();
+}
+async function flush(){
+  while(S.pending.length){
+    const p=S.pending[0];
+    await rpc('bl_put',{p_family:p.family,p_kind:p.kind,p_id:p.id,p_data:p.data,p_deleted:p.deleted});
+    const i=S.pending.indexOf(p);if(i>=0)S.pending.splice(i,1);
+    saveCache();
+  }
+}
+async function pull(){
+  const since=S.since?new Date(new Date(S.since).getTime()-120000).toISOString():null;
+  const rows=await rpc('bl_pull',{p_family:S.family,p_since:since})||[];
+  const busy=new Set(S.pending.map(p=>p.kind+'/'+p.id));
+  let max=S.since;
+  rows.forEach(r=>{if(!busy.has(r.kind+'/'+r.id))applyRow(r.kind,r.id,r.data,r.deleted);if(!max||r.updated_at>max)max=r.updated_at});
+  S.since=max;saveCache();
+}
+let again=false;
+async function sync(){
+  if(!CONFIG.url||!CONFIG.key||!S.family)return;
+  if(S.syncing){again=true;return}
+  S.syncing=true;
+  try{await flush();await pull();S.online=true;S.lastSync=Date.now()}
+  catch(e){S.online=false;console.warn('sync failed',e)}
+  S.syncing=false;render();
+  if(again){again=false;sync()}
+}
+
+/* ---------- 数据计算 ---------- */
+const allFeeds=()=>Object.values(S.recs.feed).filter(Boolean).sort((a,b)=>a.start-b.start);
+function allSleeps(withActive){
+  const a=Object.values(S.recs.sleep).filter(Boolean);
+  if(withActive&&S.active.sleep)a.push({id:'_active',start:S.active.sleep.start,end:Date.now(),active:true});
+  return a.sort((x,y)=>x.start-y.start);
+}
+function dayStats(k){
+  const [s,e]=dayRange(k);const feeds=allFeeds();
+  const df=feeds.filter(f=>f.start>=s&&f.start<e);
+  const intervals=[];df.forEach(f=>{const i=feeds.indexOf(f);if(i>0)intervals.push({min:(f.start-feeds[i-1].start)/60000,at:f.start})});
+  const drankArr=df.filter(f=>f.drank!=null).map(f=>+f.drank);
+  const madeArr=df.filter(f=>f.made!=null).map(f=>+f.made);
+  const waste=sum(df.filter(f=>f.made!=null&&f.drank!=null).map(f=>Math.max(0,f.made-f.drank)));
+  const states={};df.forEach(f=>(f.states||[]).forEach(x=>states[x]=(states[x]||0)+1));
+  const sl=allSleeps(true).filter(x=>overlap(x.start,x.end,s,e)>0);
+  const ds=fromKey(k);const d7=new Date(ds);d7.setHours(7);const d19=new Date(ds);d19.setHours(19);
+  const sleepMin=sum(sl.map(x=>overlap(x.start,x.end,s,e)))/60000;
+  const dayMin=sum(sl.map(x=>overlap(x.start,x.end,d7.getTime(),d19.getTime())))/60000;
+  const longest=sl.filter(x=>!x.active).reduce((m,x)=>!m||x.end-x.start>m.end-m.start?x:m,null);
+  const started=sl.filter(x=>x.start>=s&&!x.active);
+  return {k,df,count:df.length,drank:sum(drankArr),made:sum(madeArr),waste,
+    avgDrank:avg(drankArr),avgDur:avg(df.filter(f=>f.dur!=null).map(f=>+f.dur)),
+    intervals,avgInt:avg(intervals.map(i=>i.min)),maxInt:intervals.reduce((m,i)=>!m||i.min>m.min?i:m,null),
+    states,sl,sleepMin,dayMin,nightMin:sleepMin-dayMin,longest,naps:started.length,
+    ease:avg(started.filter(x=>x.ease).map(x=>x.ease)),calm:avg(started.filter(x=>x.calm).map(x=>x.calm)),
+    settle:avg(started.filter(x=>x.settle!=null).map(x=>+x.settle)),
+    has:df.length>0||sl.length>0};
+}
+
+/* ---------- 渲染 ---------- */
+const $=id=>document.getElementById(id);
+function render(){
+  $('dlabel').textContent=dayLabel(S.date);
+  $('next').disabled=S.date>=today();$('todayBtn').hidden=S.date===today();
+  $('tab-today').setAttribute('aria-pressed',S.view==='today');$('tab-stats').setAttribute('aria-pressed',S.view==='stats');
+  let b='';
+  if(!CONFIG.url||!CONFIG.key)b+='<div class="banner err">还没填数据库地址：请在 index.html 顶部的 CONFIG 里填上 Supabase 的 URL 和 key。现在的记录只存在这台手机上。</div>';
+  else if(!S.online)b+=`<div class="banner err">现在连不上服务器，记录先存在这台手机上${S.pending.length?`（${S.pending.length} 条待上传）`:''}，联网后会自动同步。</div>`;
+  $('banner').innerHTML=b;
+  const sy=$('sync');
+  if(S.lastSync){sy.textContent=(S.pending.length?`${S.pending.length} 条待上传 · `:'')+'上次同步 '+hm(S.lastSync)+(S.role?' · 我是'+S.role:'');sy.className='sync'+(S.online?'':' bad')}
+  else sy.textContent=S.role?'我是'+S.role:'';
+  if(!S.family){$('main').innerHTML=renderSetup();return}
+  $('main').innerHTML=S.view==='today'?renderToday():renderStats();
+}
+function renderSetup(){
+  return `<div class="card setup"><h2>第一次使用</h2>
+  <p class="hint" style="margin:0">你们家的记录用一个“家庭口令”区分。第一个人点“创建”，再把口令或链接发给另一半；另一半打开链接，或者在下面输入口令，就能看到同一份记录。</p>
+  <button class="btn feed" data-act="newFamily">创建我们家的口令</button>
+  <div class="fld"><label for="join-code">已经有口令了？输入口令加入</label><input id="join-code" placeholder="例如 ABCD-EFGH-JKMN-PQRS" autocapitalize="characters" autocomplete="off"></div>
+  <button class="btn ghost" data-act="joinFamily">加入</button><div class="err-msg" id="join-err"></div></div>`;
+}
+function sinceTxt(ts){return fmtDur((Date.now()-ts)/60000)}
+function renderToday(){
+  const k=S.date,st=dayStats(k),feeds=allFeeds(),sleeps=allSleeps(false);
+  const lastFeed=feeds[feeds.length-1],lastSleep=sleeps[sleeps.length-1];
+  const af=S.active.feed,as=S.active.sleep;
+  let status='';
+  if(lastFeed&&!af)status+=`<span>上次喂奶 <b class="num">${hm(lastFeed.start)}</b>，已过 <b>${sinceTxt(lastFeed.start)}</b></span>`;
+  if(!as&&lastSleep)status+=`<span>上次醒来 <b class="num">${hm(lastSleep.end)}</b>，已醒 <b>${sinceTxt(lastSleep.end)}</b></span>`;
+  const feedCard=af?`<div class="act feed"><span class="lbl">正在喂奶</span><span class="big num">${sinceTxt(af.start)}</span><span class="sub">从 ${hm(af.start)} 开始${af.by?' · '+esc(af.by):''}</span>
+      <button class="btn feed" data-act="endFeed">喂完了，记一下</button><button class="link" data-act="cancelFeed">放弃这次计时</button></div>`
+    :`<div class="act feed"><span class="lbl">喂奶</span><span class="big num">${st.count?'第 '+(st.count+1)+' 次':'今天第 1 次'}</span><span class="sub">点开始自动计时</span>
+      <button class="btn feed" data-act="startFeed">开始喂奶</button><button class="link" data-act="addFeed">补录一次喂奶</button></div>`;
+  const sleepCard=as?`<div class="act sleep"><span class="lbl">正在睡</span><span class="big num">${sinceTxt(as.start)}</span><span class="sub">${hm(as.start)} 睡着${as.by?' · '+esc(as.by):''}</span>
+      <button class="btn sleep" data-act="endSleep">醒了，记一下</button><button class="link" data-act="cancelSleep">放弃这次计时</button></div>`
+    :`<div class="act sleep"><span class="lbl">睡眠</span><span class="big num">${st.sleepMin?fmtH(st.sleepMin)+' 小时':'还没睡'}</span><span class="sub">当天累计睡眠</span>
+      <button class="btn sleep" data-act="startSleep">睡着了</button><button class="link" data-act="addSleep">补录一次睡眠</button></div>`;
+  const showActions=k===today();
+  const feedNo={};st.df.forEach((f,i)=>feedNo[f.id]=i+1);
+  const [s,e]=dayRange(k);
+  const items=[...st.df.map(f=>({t:f.start,kind:'feed',r:f})),...sleeps.filter(x=>x.start>=s&&x.start<e).map(x=>({t:x.start,kind:'sleep',r:x}))].sort((a,b)=>b.t-a.t);
+  const bys=new Set(items.map(i=>i.r.by).filter(Boolean));
+  const who=r=>bys.size>1&&r.by?`${esc(r.by)}记录`:'';
+  const rows=items.map(it=>{const r=it.r;
+    if(it.kind==='feed'){
+      const parts=[];if(r.drank!=null||r.made!=null)parts.push(`喝 ${r.drank??'?'}${r.made!=null?' / 冲 '+r.made:''} ml`);if(r.dur!=null)parts.push(r.dur+' 分钟');
+      const tags=(r.states||[]).map(x=>`<span class="tag${BAD_STATES.includes(x)?' bad':''}">${esc(x)}</span>`).join('');
+      return `<button class="row" data-act="editFeed" data-id="${esc(r.id)}"><span class="dot feed"></span><span class="t">${hm(r.start)}</span><span class="body"><span class="main">第 ${feedNo[r.id]} 次喂奶 · ${parts.join(' · ')||'未填奶量'}</span>${tags?`<span>${tags}</span>`:''}<span class="meta">${[r.note?esc(r.note):'',who(r)].filter(Boolean).join(' · ')}</span></span></button>`;
+    }
+    const meta=[];if(r.ease)meta.push('哄睡'+EASE[r.ease-1]);if(r.settle!=null)meta.push('哄了 '+r.settle+' 分钟');if(r.calm)meta.push('睡得'+CALM[r.calm-1]);
+    return `<button class="row" data-act="editSleep" data-id="${esc(r.id)}"><span class="dot sleep"></span><span class="t">${hm(r.start)}</span><span class="body"><span class="main">睡到 ${hm(r.end)} · ${fmtDur((r.end-r.start)/60000)}</span><span class="meta">${[...meta,r.note?esc(r.note):'',who(r)].filter(Boolean).join(' · ')}</span></span></button>`;
+  }).join('');
+  return `${showActions&&status?`<div class="status">${status}</div>`:''}
+  ${showActions?`<div class="actions">${feedCard}${sleepCard}</div>`:`<div class="row-btns"><button class="btn ghost" data-act="addFeed">补录这天的喂奶</button><button class="btn ghost" data-act="addSleep">补录这天的睡眠</button></div>`}
+  <div class="card"><div class="mini">
+    <div><span class="v num">${st.count}</span><span class="k">喂奶次数</span></div>
+    <div><span class="v num">${st.drank}<small style="font-size:13px"> ml</small></span><span class="k">共喝奶</span></div>
+    <div><span class="v num">${fmtH(st.sleepMin)}<small style="font-size:13px"> 小时</small></span><span class="k">共睡眠</span></div>
+  </div>${timeline(k,st)}</div>
+  <div class="card"><h2>当天记录</h2><div class="list">${rows||'<div class="empty">这天还没有记录。喂奶时点“开始喂奶”，宝宝睡着时点“睡着了”，结束时再点一下，就会让你填奶量、状态和哄睡情况。</div>'}</div></div>`;
+}
+function timeline(k,st){
+  const [s,e]=dayRange(k);const W=1440;let g='';
+  for(let h=3;h<24;h+=3)g+=`<line class="r-grid" x1="${h*60}" x2="${h*60}" y1="0" y2="34"/>`;
+  st.sl.forEach(x=>{const a=(Math.max(x.start,s)-s)/60000,b=(Math.min(x.end,e)-s)/60000;g+=`<rect class="r-sleep" x="${a}" y="5" width="${Math.max(2,b-a)}" height="24"/>`});
+  st.df.forEach(f=>{g+=`<rect class="r-feed" x="${(f.start-s)/60000-5}" y="0" width="10" height="34"/>`});
+  if(k===today()){const n=(Date.now()-s)/60000;g+=`<line class="r-now" x1="${n}" x2="${n}" y1="0" y2="34"/>`}
+  return `<div class="tl"><svg viewBox="0 0 ${W} 34" preserveAspectRatio="none" role="img" aria-label="当天 24 小时喂奶与睡眠时间轴">${g}</svg>
+  <div class="ax num"><span>0点</span><span>6点</span><span>12点</span><span>18点</span><span>24点</span></div>
+  <div class="legend"><span><i class="sw" style="background:var(--milk)"></i>喂奶</span><span><i class="sw" style="background:var(--sleep-soft);outline:1.5px solid var(--sleep)"></i>睡眠</span></div></div>`;
+}
+function renderStats(){
+  const k=S.date,st=dayStats(k);
+  const week=[];for(let i=6;i>=0;i--)week.push(dayStats(addDays(k,-i)));
+  const prev=[];for(let i=7;i>=1;i--){const d=dayStats(addDays(k,-i));if(d.has)prev.push(d)}
+  if(!st.has)return `<div class="card"><div class="empty">这天没有记录，换一天看看，或者先去“记录”页记几次。</div></div>${trends(week,k)}`;
+  const tile=(cls,key,v,sub)=>`<div class="tile ${cls}"><span class="k">${key}</span><span class="v num">${v}</span><span class="s">${sub||'&nbsp;'}</span></div>`;
+  const tiles=[
+    tile('feed','喂奶次数',st.count,st.avgInt?`平均隔 ${fmtDur(st.avgInt)}`:''),
+    tile('feed','共喝奶',st.drank+' ml',st.avgDrank!=null?`平均每次 ${Math.round(st.avgDrank)} ml`:''),
+    tile('feed','冲奶 / 剩下',`${st.made} / ${st.waste}`,st.made?`剩 ${Math.round(st.waste/st.made*100)}%`:'ml'),
+    tile('feed','平均喂多久',st.avgDur!=null?Math.round(st.avgDur)+' 分钟':'—',st.maxInt?`最长间隔 ${fmtDur(st.maxInt.min)}`:''),
+    tile('sleep','共睡眠',fmtH(st.sleepMin)+' 小时',`白天 ${fmtH(st.dayMin)} · 夜里 ${fmtH(st.nightMin)}`),
+    tile('sleep','最长一觉',st.longest?fmtDur((st.longest.end-st.longest.start)/60000):'—',st.longest?`${hm(st.longest.start)}–${hm(st.longest.end)}`:''),
+    tile('sleep','哄睡难度',st.ease?st.ease.toFixed(1)+' / 5':'—',st.settle!=null?`平均哄 ${Math.round(st.settle)} 分钟`:'1 很容易，5 很难'),
+    tile('sleep','睡得踏实',st.calm?st.calm.toFixed(1)+' / 5':'—',`入睡 ${st.naps} 次`)
+  ].join('');
+  const maxS=Math.max(1,...Object.values(st.states));
+  const dist=FEED_STATES.filter(x=>st.states[x]).map(x=>`<div class="r"><span>${x}</span><span class="track"><i style="width:${st.states[x]/maxS*100}%;${BAD_STATES.includes(x)?'background:var(--danger)':''}"></i></span><span class="num">${st.states[x]}</span></div>`).join('');
+  return `<div class="card"><h2>当天总结</h2><ul class="insights">${insights(st,prev).map(t=>`<li>${t}</li>`).join('')}</ul></div>
+  <div class="tiles">${tiles}</div>
+  ${dist?`<div class="card"><h2>喂奶时的状态</h2><div class="dist">${dist}</div></div>`:''}
+  ${trends(week,k)}`;
+}
+function insights(st,prev){
+  const out=[];const pct=(a,b)=>Math.round((a-b)/b*100);
+  const pd=prev.filter(p=>p.drank);
+  if(st.drank&&pd.length){const a=avg(pd.map(p=>p.drank));const p=pct(st.drank,a);out.push(`喝奶 <b>${st.drank} ml</b>，比前 ${pd.length} 天平均（${Math.round(a)} ml）${p>=0?'多':'少'} ${Math.abs(p)}%。`)}
+  else if(st.drank)out.push(`喝奶共 <b>${st.drank} ml</b>，分 ${st.count} 次。`);
+  const bad=st.df.filter(f=>(f.states||[]).includes('抗拒'));
+  if(bad.length)out.push(`有 <b>${bad.length} 次抗拒</b>（${bad.map(f=>hm(f.start)).join('、')}）${bad.length>=2?'，可以留意这几次离上一顿是不是太近、或宝宝是不是太困。':'。'}`);
+  const asleep=st.df.filter(f=>(f.states||[]).some(x=>x==='吃着睡着'||x==='迷迷糊糊'));
+  if(asleep.length)out.push(`${asleep.length} 次是迷糊或吃着睡着的状态。`);
+  if(st.made&&st.waste/st.made>0.2)out.push(`冲的奶剩了 ${Math.round(st.waste/st.made*100)}%（共 ${st.waste} ml），平均每次可以少冲约 ${Math.round(st.waste/Math.max(1,st.df.filter(f=>f.made!=null&&f.drank!=null).length)/10)*10} ml。`);
+  if(st.maxInt)out.push(`最长两顿间隔 <b>${fmtDur(st.maxInt.min)}</b>（到 ${hm(st.maxInt.at)} 那顿）。`);
+  const ps=prev.filter(p=>p.sleepMin);
+  if(st.sleepMin&&ps.length){const a=avg(ps.map(p=>p.sleepMin));const d=st.sleepMin-a;out.push(`睡眠 <b>${fmtH(st.sleepMin)} 小时</b>，比前 ${ps.length} 天平均${d>=0?'多':'少'} ${fmtDur(Math.abs(d))}。`)}
+  if(st.longest)out.push(`最长一觉 ${fmtDur((st.longest.end-st.longest.start)/60000)}，从 ${hm(st.longest.start)} 开始。`);
+  if(st.ease!=null){const hard=st.sl.filter(x=>x.ease>=4);out.push(st.ease>=3.5?`哄睡偏难（平均 ${st.ease.toFixed(1)}）${hard.length?'，难哄的是 '+hard.map(x=>hm(x.start)).join('、')+' 这几次':''}。`:`哄睡还算顺利（平均难度 ${st.ease.toFixed(1)}）。`)}
+  if(st.calm!=null&&st.calm<=2.5)out.push(`睡得不太踏实（平均 ${st.calm.toFixed(1)}），可以在备注里记下当时的环境、有没有吐奶或胀气。`);
+  if(!out.length)out.push('记录还比较少，多记几次就能看到规律。');
+  return out;
+}
+function trends(week,k){
+  const chart=(title,vals,fmt,color)=>{const m=Math.max(1,...vals);return `<div class="card"><h2>${title}</h2><div class="bars">${vals.map((v,i)=>`<div class="bar${week[i].k===k?' sel':''}"><span class="val">${v?fmt(v):''}</span><span class="fill" style="height:${v/m*85}%;background:${color};opacity:${week[i].k===k?1:.55}"></span></div>`).join('')}</div>
+  <div class="bars-x">${week.map(w=>{const d=fromKey(w.k);return `<span>${d.getMonth()+1}/${d.getDate()}</span>`}).join('')}</div></div>`};
+  return chart('近 7 天喝奶量（ml）',week.map(w=>w.drank),v=>v,'var(--milk)')
+    +chart('近 7 天喂奶次数',week.map(w=>w.count),v=>v,'var(--milk)')
+    +chart('近 7 天睡眠（小时）',week.map(w=>w.sleepMin),v=>fmtH(v),'var(--sleep)');
+}
+
+/* ---------- 表单 ---------- */
+function closeSheet(){$('sheetHost').innerHTML=''}
+function sheet(html){$('sheetHost').innerHTML=`<div class="overlay" data-act="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
+const val=id=>$(id).value;
+const numv=id=>{const v=$(id).value.trim();return v===''?null:Math.max(0,Math.round(+v))};
+
+let ctx=null;
+function openFeed(rec,fromActive){
+  const old=rec&&rec.id?rec:null;const feeds=allFeeds();const last=feeds[feeds.length-1];
+  const r=Object.assign({start:Date.now(),dur:null,made:last?last.made:null,drank:null,states:[],note:''},rec||{});
+  ctx={kind:'feed',old,fromActive,states:new Set(r.states||[])};
+  sheet(`<h3>${old?'修改喂奶记录':'记录这次喂奶'}</h3>
+  <div class="two"><div class="fld"><label for="f-start">几点开始</label><input id="f-start" type="datetime-local" value="${toInput(r.start)}"></div>
+  <div class="fld"><label for="f-dur">喂了多久（分钟）</label><input id="f-dur" type="number" inputmode="numeric" value="${r.dur??''}"></div></div>
+  <div class="fld"><label for="f-made">冲了多少（ml）</label><input id="f-made" type="number" inputmode="numeric" value="${r.made??''}">
+    <div class="chips">${[60,90,120,150,180,210].map(v=>`<button class="chip" data-act="setMade" data-v="${v}">${v}</button>`).join('')}</div></div>
+  <div class="fld"><label for="f-drank">喝了多少（ml）</label><input id="f-drank" type="number" inputmode="numeric" value="${r.drank??''}">
+    <div class="chips"><button class="chip" data-act="allDrank">全喝完</button><button class="chip" data-act="drankAdj" data-v="-10">−10</button><button class="chip" data-act="drankAdj" data-v="10">+10</button></div></div>
+  <div class="fld"><span class="l">宝宝状态（可多选）</span><div class="chips">${FEED_STATES.map(x=>`<button class="chip" data-act="state" data-v="${x}" aria-pressed="${ctx.states.has(x)}">${x}</button>`).join('')}</div></div>
+  <div class="fld"><label for="f-note">备注</label><textarea id="f-note" rows="2" placeholder="比如：换了奶嘴、拍嗝两次">${esc(r.note)}</textarea></div>
+  <div class="err-msg" id="f-err"></div>
+  <div class="row-btns">${old?'<button class="btn del" data-act="del">删除</button>':''}<button class="btn ghost" data-act="close">取消</button><button class="btn feed" data-act="saveFeed">保存</button></div>`);
+}
+function openSleep(rec,fromActive){
+  const old=rec&&rec.id?rec:null;
+  const r=Object.assign({start:Date.now()-3600000,end:Date.now(),ease:null,calm:null,settle:null,note:''},rec||{});
+  ctx={kind:'sleep',old,fromActive,ease:r.ease,calm:r.calm};
+  const seg=(name,labels,cur)=>`<div class="seg" id="s-${name}">${labels.map((l,i)=>`<button data-act="seg" data-n="${name}" data-v="${i+1}" aria-pressed="${cur===i+1}"><b>${i+1}</b>${l}</button>`).join('')}</div>`;
+  sheet(`<h3>${old?'修改睡眠记录':'记录这次睡眠'}</h3>
+  <div class="two"><div class="fld"><label for="s-start">几点睡着</label><input id="s-start" type="datetime-local" value="${toInput(r.start)}"></div>
+  <div class="fld"><label for="s-end">几点醒来</label><input id="s-end" type="datetime-local" value="${toInput(r.end)}"></div></div>
+  <div class="fld"><span class="l">哄睡难度</span>${seg('ease',EASE,r.ease)}</div>
+  <div class="fld"><label for="s-settle">哄了多久（分钟，可不填）</label><input id="s-settle" type="number" inputmode="numeric" value="${r.settle??''}"></div>
+  <div class="fld"><span class="l">睡得踏实吗</span>${seg('calm',CALM,r.calm)}</div>
+  <div class="fld"><label for="s-note">备注</label><textarea id="s-note" rows="2" placeholder="比如：抱睡、中途惊醒一次">${esc(r.note)}</textarea></div>
+  <div class="err-msg" id="s-err"></div>
+  <div class="row-btns">${old?'<button class="btn del" data-act="del">删除</button>':''}<button class="btn ghost" data-act="close">取消</button><button class="btn sleep" data-act="saveSleep">保存</button></div>`);
+}
+function openSettings(){
+  sheet(`<h3>设置</h3>
+  <div class="fld"><span class="l">我是谁（只影响这台手机，记录上会标出是谁记的）</span><div class="chips">${ROLES.map(r=>`<button class="chip" data-act="role" data-v="${r}" aria-pressed="${S.role===r}">${r}</button>`).join('')}</div></div>
+  ${S.family?`<div class="fld"><span class="l">我们家的口令</span><div class="code" id="code-text">${esc(S.family)}</div>
+  <span class="hint">把下面的链接发给另一半，用手机浏览器打开就能看到同一份记录。口令就是钥匙，不要发到群里。</span>
+  <input id="share-link" readonly value="${esc(shareLink())}">
+  <div class="row-btns"><button class="btn ghost" data-act="copyLink">复制链接</button><button class="btn ghost" data-act="syncNow">立即同步</button></div>
+  <button class="link" data-act="leave">换一个口令 / 退出这个家庭</button>`:''}
+  <div class="row-btns"><button class="btn feed" data-act="close">完成</button></div>`);
+}
+function saveFeed(){
+  const start=fromInput(val('f-start'));
+  if(isNaN(start)){$('f-err').textContent='请填开始时间。';return}
+  const made=numv('f-made'),drank=numv('f-drank');
+  if(made!=null&&drank!=null&&drank>made){$('f-err').textContent='喝的比冲的还多，检查一下数字。';return}
+  const o=ctx.old;
+  const rec={id:o?o.id:uid(),start,dur:numv('f-dur'),made,drank,states:FEED_STATES.filter(x=>ctx.states.has(x)),note:val('f-note').trim(),by:o?(o.by||null):S.role,at:Date.now()};
+  const fa=ctx.fromActive;closeSheet();
+  put('feed',rec.id,rec,false);if(fa)put('active','feed',null,true);
+}
+function saveSleep(){
+  const start=fromInput(val('s-start')),end=fromInput(val('s-end'));
+  if(isNaN(start)||isNaN(end)){$('s-err').textContent='请填睡着和醒来的时间。';return}
+  if(end<=start){$('s-err').textContent='醒来时间要晚于睡着时间。';return}
+  if(end-start>16*3600000){$('s-err').textContent='一觉超过 16 小时，检查一下日期。';return}
+  const o=ctx.old;
+  const rec={id:o?o.id:uid(),start,end,ease:ctx.ease||null,calm:ctx.calm||null,settle:numv('s-settle'),note:val('s-note').trim(),by:o?(o.by||null):S.role,at:Date.now()};
+  const fa=ctx.fromActive;closeSheet();
+  put('sleep',rec.id,rec,false);if(fa)put('active','sleep',null,true);
+}
+function enterFamily(code){setFamily(code);loadCache();render();sync();if(!S.role)openSettings()}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-act]');if(!t)return;
+  const a=t.dataset.act,v=t.dataset.v;
+  if(a==='overlay'&&ev.target!==t)return;
+  switch(a){
+    case 'tab':S.view=v;render();break;
+    case 'day':{const n=addDays(S.date,+v);if(n<=today()){S.date=n;render()}break}
+    case 'today':S.date=today();render();break;
+    case 'settings':openSettings();break;
+    case 'newFamily':enterFamily(genCode());break;
+    case 'joinFamily':{const c=normCode(val('join-code'));if(c.replace(/-/g,'').length!==16){$('join-err').textContent='口令是 16 位字母和数字，检查一下有没有漏。';break}enterFamily(c);break}
+    case 'role':S.role=v;lsSet(K_ROLE,v);document.querySelectorAll('[data-act=role]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));render();break;
+    case 'copyLink':{const inp=$('share-link');const done=()=>{t.textContent='已复制'};
+      if(navigator.clipboard)navigator.clipboard.writeText(inp.value).then(done,()=>{inp.select();document.execCommand('copy');done()});else{inp.select();document.execCommand('copy');done()}break}
+    case 'syncNow':sync();t.textContent='同步中…';setTimeout(()=>{if(t.isConnected)t.textContent='立即同步'},1500);break;
+    case 'leave':if(!t.dataset.sure){t.dataset.sure='1';t.textContent='再点一次确认退出（云端记录不会删除，凭口令可以再加入）';break}
+      S.family=null;try{localStorage.removeItem(K_FAMILY);history.replaceState(null,'',location.pathname)}catch(e){}closeSheet();render();break;
+    case 'startFeed':put('active','feed',{start:Date.now(),by:S.role},false);break;
+    case 'startSleep':put('active','sleep',{start:Date.now(),by:S.role},false);break;
+    case 'cancelFeed':if(t.dataset.sure)put('active','feed',null,true);else{t.dataset.sure='1';t.textContent='再点一次确认放弃'}break;
+    case 'cancelSleep':if(t.dataset.sure)put('active','sleep',null,true);else{t.dataset.sure='1';t.textContent='再点一次确认放弃'}break;
+    case 'endFeed':{const s=S.active.feed.start;openFeed({start:s,dur:Math.max(1,Math.round((Date.now()-s)/60000))},true);break}
+    case 'endSleep':openSleep({start:S.active.sleep.start,end:Date.now()},true);break;
+    case 'addFeed':{const base=S.date===today()?Date.now():fromKey(S.date).getTime()+12*3600000;openFeed({start:base},false);break}
+    case 'addSleep':{const base=S.date===today()?Date.now():fromKey(S.date).getTime()+14*3600000;openSleep({start:base-3600000,end:base},false);break}
+    case 'editFeed':{const r=S.recs.feed[t.dataset.id];if(r)openFeed(r,false);break}
+    case 'editSleep':{const r=S.recs.sleep[t.dataset.id];if(r)openSleep(r,false);break}
+    case 'close':case 'overlay':closeSheet();break;
+    case 'setMade':$('f-made').value=v;break;
+    case 'allDrank':if(val('f-made'))$('f-drank').value=val('f-made');break;
+    case 'drankAdj':$('f-drank').value=Math.max(0,(+val('f-drank')||0)+(+v));break;
+    case 'state':ctx.states.has(v)?ctx.states.delete(v):ctx.states.add(v);t.setAttribute('aria-pressed',ctx.states.has(v));break;
+    case 'seg':{const n=t.dataset.n,num=+v;ctx[n]=ctx[n]===num?null:num;document.querySelectorAll(`#s-${n} button`).forEach(b=>b.setAttribute('aria-pressed',ctx[n]===+b.dataset.v));break}
+    case 'saveFeed':saveFeed();break;
+    case 'saveSleep':saveSleep();break;
+    case 'del':{
+      if(!t.dataset.sure){t.dataset.sure='1';t.textContent='确认删除';break}
+      const o=ctx.old;closeSheet();put(ctx.kind,o.id,null,true);break}
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
+window.addEventListener('online',sync);
+window.addEventListener('hashchange',()=>{const c=codeFromHash();if(c&&c!==S.family)enterFamily(c)});
+let lastDay=today();
+setInterval(()=>{if(document.hidden)return;const t=today();if(t!==lastDay){if(S.date===lastDay)S.date=t;lastDay=t}render()},30000);
+setInterval(()=>{if(!document.hidden)sync()},15000);
+
+S.role=lsGet(K_ROLE,null);
+const fromHash=codeFromHash(),stored=lsGet(K_FAMILY,null);
+if(fromHash){setFamily(fromHash)}else if(stored){setFamily(stored)}
+if(S.family)loadCache();
+render();sync();
+if(S.family&&!S.role)openSettings();
+})();
+</script>
+</body>
+</html>
